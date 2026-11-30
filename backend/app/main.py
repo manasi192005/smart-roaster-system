@@ -14,6 +14,8 @@ from app.api.routes.weekly_offs import router as weekly_off_router
 from app.api.routes.calendar import router as calendar_router
 from app.api.routes.validation import router as validation_router
 from app.api.routes.roster import router as roster_router
+from app.api.routes.crud import router as crud_router
+from app.api.routes.roster_edit import router as roster_edit_router
 from app.db.seed import seed_database
 
 
@@ -41,13 +43,8 @@ app.include_router(calendar_router)
 app.include_router(validation_router)
 app.include_router(roster_router)
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"]
-)
+app.include_router(crud_router)
+app.include_router(roster_edit_router)
 
 
 @app.get("/")
