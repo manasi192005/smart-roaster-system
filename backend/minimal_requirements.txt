@@ -1,0 +1,15 @@
+# Core web‑API stack
+fastapi==0.111.0
+uvicorn==0.29.0
+starlette==0.37.2
+# ORM / DB
+SQLAlchemy==2.0.49
+psycopg-binary==3.3.9   # or sqlite for quick tests (no extra dep)
+# Settings & env handling
+python-dotenv==1.0.1
+pydantic==2.12.5
+pydantic-settings==2.15.0
+# Misc utilities used elsewhere in the project
+alembic==1.13.2
+python-multipart==0.0.9
+# (add any other tiny libs you actually import)
