@@ -31,6 +31,13 @@ app = FastAPI(
     description="Smart Roster Management API",
     version="1.0.0"
 )
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[settings.FRONTEND_URL],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 app.include_router(employee_router)
 app.include_router(brand_router)
 app.include_router(process_router)
