@@ -1,93 +1,126 @@
+
 import datetime
 from sqlalchemy.orm import Session
+
 from app.db.database import Base, engine, SessionLocal
 from app.db import models
 
 
 def seed_database(db: Session = None):
-    close_session = False
-    if db is None:
+    """
+    Safely populate the Smart Roster benchmark dataset.
+    Reuses existing records and inserts only missing data.
+    """
+
+    own_session = db is None
+
+    if own_session:
         Base.metadata.create_all(bind=engine)
         db = SessionLocal()
-        close_session = True
 
     try:
-        # Clear existing data to ensure clean reproducible state if requested
-        existing_emp_count = db.query(models.Employee).count()
-        if existing_emp_count >= 30:
-            print(f"Database already seeded with {existing_emp_count} employees.")
-            return
+        print("Starting Smart Roster database seeding...")
 
-        print("Seeding database with realistic D2C operations data...")
+        # --------------------------------------------------
+        # HELPER: Get or create records using unique names
+        # --------------------------------------------------
+        def get_or_create_named(model, name, defaults):
+            record = db.query(model).filter(
+                model.name == name
+            ).first()
 
-        # 1. Operational Pods
+            if record is None:
+                record = model(name=name, **defaults)
+                db.add(record)
+                db.flush()
+            else:
+                for key, value in defaults.items():
+                    setattr(record, key, value)
+
+            return record
+
+        # --------------------------------------------------
+        # 1. PODS
+        # --------------------------------------------------
         pod_names = [
             "Pod Alpha (Fashion & Apparel)",
             "Pod Beta (Beauty & Personal Care)",
             "Pod Gamma (Health, Food & Nutrition)",
             "Pod Delta (Home & Lifestyle)",
-            "Pod Omega (Electronics & Activewear)"
+            "Pod Omega (Electronics & Activewear)",
         ]
-        pods = []
-        for name in pod_names:
-            pod = models.Pod(name=name)
-            db.add(pod)
-            pods.append(pod)
-        db.commit()
-        for pod in pods:
-            db.refresh(pod)
 
-        # 2. Operational Processes
+        pods = [
+            get_or_create_named(models.Pod, name, {})
+            for name in pod_names
+        ]
+
+        # --------------------------------------------------
+        # 2. PROCESSES
+        # --------------------------------------------------
         process_data = [
-            ("Customer Support (CS)", "Omnichannel customer queries, live chat, email and call support"),
-            ("Abandoned Cart Conversions (ACC)", "Proactive WhatsApp and tele-calling recovery of abandoned carts"),
-            ("Non-Delivery Report (NDR) Management", "Real-time courier coordination, RTO reduction and address re-validation"),
-            ("Retention & Loyalty", "VIP customer outreach, win-back campaigns and NPS review follow-ups")
+            (
+                "Customer Support (CS)",
+                "Omnichannel customer queries, live chat, email and call support"
+            ),
+            (
+                "Abandoned Cart Conversions (ACC)",
+                "Proactive WhatsApp and tele-calling recovery of abandoned carts"
+            ),
+            (
+                "Non-Delivery Report (NDR) Management",
+                "Courier coordination, RTO reduction and address re-validation"
+            ),
+            (
+                "Retention & Loyalty",
+                "VIP customer outreach, win-back campaigns and NPS follow-ups"
+            ),
         ]
-        processes = []
-        for name, desc in process_data:
-            p = models.Process(name=name, description=desc)
-            db.add(p)
-            processes.append(p)
-        db.commit()
-        for p in processes:
-            db.refresh(p)
 
-        # 3. Employees (32 total employees, >= 30 required)
-        # 5 Pod Leads + 27 Operations Specialists
+        processes = [
+            get_or_create_named(
+                models.Process,
+                name,
+                {"description": description}
+            )
+            for name, description in process_data
+        ]
+
+        # --------------------------------------------------
+        # 3. EMPLOYEES
+        # --------------------------------------------------
         employee_data = [
-            # Pod Alpha (idx 0)
-            ("EMP001", "Rahul Sharma", "rahul.sharma@datastraw.ops", 0, True),     # Lead
+            ("EMP001", "Rahul Sharma", "rahul.sharma@datastraw.ops", 0, True),
             ("EMP002", "Ananya Deshmukh", "ananya.d@datastraw.ops", 0, False),
             ("EMP003", "Karan Malhotra", "karan.m@datastraw.ops", 0, False),
             ("EMP004", "Ritu Sengupta", "ritu.s@datastraw.ops", 0, False),
             ("EMP005", "Devendra Singh", "devendra.s@datastraw.ops", 0, False),
             ("EMP006", "Pooja Hegde", "pooja.h@datastraw.ops", 0, False),
-            # Pod Beta (idx 1)
-            ("EMP007", "Priya Patel", "priya.patel@datastraw.ops", 1, True),        # Lead
+
+            ("EMP007", "Priya Patel", "priya.patel@datastraw.ops", 1, True),
             ("EMP008", "Rohan Mehta", "rohan.m@datastraw.ops", 1, False),
             ("EMP009", "Simran Kaur", "simran.k@datastraw.ops", 1, False),
             ("EMP010", "Aditya Nair", "aditya.n@datastraw.ops", 1, False),
             ("EMP011", "Tanvi Joshi", "tanvi.j@datastraw.ops", 1, False),
             ("EMP012", "Mohit Bansal", "mohit.b@datastraw.ops", 1, False),
-            # Pod Gamma (idx 2)
-            ("EMP013", "Amit Verma", "amit.verma@datastraw.ops", 2, True),          # Lead
+
+            ("EMP013", "Amit Verma", "amit.verma@datastraw.ops", 2, True),
             ("EMP014", "Deepak Chopra", "deepak.c@datastraw.ops", 2, False),
             ("EMP015", "Snehal Patil", "snehal.p@datastraw.ops", 2, False),
             ("EMP016", "Varun Dhawan", "varun.d@datastraw.ops", 2, False),
             ("EMP017", "Kavita Reddy", "kavita.r@datastraw.ops", 2, False),
             ("EMP018", "Manish Pandey", "manish.p@datastraw.ops", 2, False),
             ("EMP019", "Isha Singhania", "isha.s@datastraw.ops", 2, False),
-            # Pod Delta (idx 3)
-            ("EMP020", "Sneha Kulkarni", "sneha.k@datastraw.ops", 3, True),        # Lead
+
+            ("EMP020", "Sneha Kulkarni", "sneha.k@datastraw.ops", 3, True),
             ("EMP021", "Arjun Kapoor", "arjun.k@datastraw.ops", 3, False),
             ("EMP022", "Neha Sharma", "neha.s@datastraw.ops", 3, False),
             ("EMP023", "Siddharth Rao", "siddharth.r@datastraw.ops", 3, False),
             ("EMP024", "Priyanka Roy", "priyanka.r@datastraw.ops", 3, False),
             ("EMP025", "Gaurav Joshi", "gaurav.j@datastraw.ops", 3, False),
             ("EMP026", "Aanchal Mittal", "aanchal.m@datastraw.ops", 3, False),
-            # Pod Omega (idx 4)
-            ("EMP027", "Vikram Malhotra", "vikram.m@datastraw.ops", 4, True),      # Lead
+
+            ("EMP027", "Vikram Malhotra", "vikram.m@datastraw.ops", 4, True),
             ("EMP028", "Tara Sutaria", "tara.s@datastraw.ops", 4, False),
             ("EMP029", "Harshvardhan Rane", "harsh.r@datastraw.ops", 4, False),
             ("EMP030", "Meera Rajput", "meera.r@datastraw.ops", 4, False),
@@ -95,196 +128,306 @@ def seed_database(db: Session = None):
             ("EMP032", "Shruti Haasan", "shruti.h@datastraw.ops", 4, False),
         ]
 
-        employees = []
-        lead_map = {}
+        employees = {}
+        leads = {}
+
         for code, name, email, pod_idx, is_lead in employee_data:
-            emp = models.Employee(
-                employee_code=code,
-                full_name=name,
-                email=email,
-                pod_id=pods[pod_idx].id,
-                is_active=True
-            )
-            db.add(emp)
-            employees.append(emp)
+
+            emp = db.query(models.Employee).filter(
+                models.Employee.employee_code == code
+            ).first()
+
+            if emp is None:
+                # Check whether the email belongs to another employee.
+                emp = db.query(models.Employee).filter(
+                    models.Employee.email == email
+                ).first()
+
+                if emp is not None and emp.employee_code != code:
+                    raise ValueError(
+                        f"Email {email} already belongs to "
+                        f"employee {emp.employee_code}"
+                    )
+
+            if emp is None:
+                emp = models.Employee(
+                    employee_code=code,
+                    full_name=name,
+                    email=email,
+                    pod_id=pods[pod_idx].id,
+                    is_active=True,
+                )
+                db.add(emp)
+            else:
+                emp.full_name = name
+                emp.email = email
+                emp.pod_id = pods[pod_idx].id
+                emp.is_active = True
+
+            db.flush()
+
+            employees[code] = emp
+
             if is_lead:
-                lead_map[pod_idx] = emp
+                leads[pod_idx] = emp
 
-        db.commit()
-        for emp in employees:
-            db.refresh(emp)
+        # Assign pod leads after employee records exist.
+        for pod_idx, lead in leads.items():
+            pods[pod_idx].lead_employee_id = lead.id
 
-        # Assign pod leads
-        for pod_idx, lead_emp in lead_map.items():
-            pods[pod_idx].lead_employee_id = lead_emp.id
-        db.commit()
-
-        # 4. Brands (12 D2C Brands)
-        # 80%+ Single-resource brands (10 brands) & ~20% Multi-resource brands (2 brands)
+        # --------------------------------------------------
+        # 4. BRANDS
+        # --------------------------------------------------
         brands_data = [
             ("GlowAura Beauty", "Clean skincare D2C brand"),
-            ("NuPulse Active", "Athletic wear & gym supplements"),
-            ("EcoNest Living", "Sustainable home decor & kitchenware"),
+            ("NuPulse Active", "Athletic wear and gym supplements"),
+            ("EcoNest Living", "Sustainable home decor and kitchenware"),
             ("UrbanKicks", "Streetwear sneakers and lifestyle accessories"),
             ("PureRoot Organics", "Cold-pressed oils and herbal pantry staples"),
-            ("Velox Tech Gear", "Fast-charging audio & mobile accessories"),
-            ("SnackCraft Foods", "Gourmet healthy snacks & chips"),
-            ("ZenChai Blends", "Artisanal loose-leaf teas & infusers"),
-            ("BloomBox Flora", "Direct-to-door fresh floral arrangements"),
+            ("Velox Tech Gear", "Audio and mobile accessories"),
+            ("SnackCraft Foods", "Healthy snacks and chips"),
+            ("ZenChai Blends", "Artisanal tea and infusers"),
+            ("BloomBox Flora", "Fresh floral arrangements"),
             ("NovaWear Kids", "Organic cotton children's clothing"),
-            # Multi-resource brands (Multiple employees for high volume / 365-day ops)
-            ("Apex Footwear", "Flagship national footwear brand (High volume, 365-day support)"),
-            ("Lumin Skin Clinic", "Premium dermatological skincare with multi-channel support")
+            ("Apex Footwear", "High-volume national footwear brand"),
+            ("Lumin Skin Clinic", "Premium dermatological skincare"),
         ]
-        brands = []
-        for name, desc in brands_data:
-            b = models.Brand(name=name, description=desc, is_active=True)
-            db.add(b)
-            brands.append(b)
-        db.commit()
-        for b in brands:
-            db.refresh(b)
 
-        # 5. Base Resource Allocations (Employee Assignments)
-        # Rule 1: 80% of brands (first 10) have ONE dedicated employee who handles all 4 processes
-        for b_idx in range(10):
-            brand = brands[b_idx]
-            dedicated_emp = employees[b_idx + 1]  # skip EMP001 (lead)
-            for proc in processes:
-                assign = models.EmployeeAssignment(
-                    employee_id=dedicated_emp.id,
-                    brand_id=brand.id,
-                    process_id=proc.id,
-                    is_primary=True
-                )
-                db.add(assign)
-
-        # Rule 2: Multi-resource brands
-        # Brand 10: Apex Footwear (High Volume)
-        # CS: EMP014 (Deepak) & EMP015 (Snehal) - overlapping CS coverage
-        # ACC: EMP016 (Varun)
-        # NDR: EMP017 (Kavita)
-        # Retention: EMP018 (Manish)
-        apex = brands[10]
-        db.add(models.EmployeeAssignment(employee_id=employees[13].id, brand_id=apex.id, process_id=processes[0].id, is_primary=True))
-        db.add(models.EmployeeAssignment(employee_id=employees[14].id, brand_id=apex.id, process_id=processes[0].id, is_primary=False))
-        db.add(models.EmployeeAssignment(employee_id=employees[15].id, brand_id=apex.id, process_id=processes[1].id, is_primary=True))
-        db.add(models.EmployeeAssignment(employee_id=employees[16].id, brand_id=apex.id, process_id=processes[2].id, is_primary=True))
-        db.add(models.EmployeeAssignment(employee_id=employees[17].id, brand_id=apex.id, process_id=processes[3].id, is_primary=True))
-
-        # Brand 11: Lumin Skin Clinic (2-3 employees)
-        # CS & ACC: EMP021 (Arjun)
-        # NDR: EMP022 (Neha)
-        # Retention: EMP023 (Siddharth)
-        lumin = brands[11]
-        db.add(models.EmployeeAssignment(employee_id=employees[20].id, brand_id=lumin.id, process_id=processes[0].id, is_primary=True))
-        db.add(models.EmployeeAssignment(employee_id=employees[20].id, brand_id=lumin.id, process_id=processes[1].id, is_primary=True))
-        db.add(models.EmployeeAssignment(employee_id=employees[21].id, brand_id=lumin.id, process_id=processes[2].id, is_primary=True))
-        db.add(models.EmployeeAssignment(employee_id=employees[22].id, brand_id=lumin.id, process_id=processes[3].id, is_primary=True))
-
-        # Backup / Floating assignments:
-        # EMP019 (Isha) secondary floating backup for Apex Footwear (CS & NDR)
-        db.add(models.EmployeeAssignment(employee_id=employees[18].id, brand_id=apex.id, process_id=processes[0].id, is_primary=False))
-        db.add(models.EmployeeAssignment(employee_id=employees[18].id, brand_id=apex.id, process_id=processes[2].id, is_primary=False))
-
-        # EMP024 (Priyanka) secondary backup for Lumin Skin
-        db.add(models.EmployeeAssignment(employee_id=employees[23].id, brand_id=lumin.id, process_id=processes[0].id, is_primary=False))
-
-        db.commit()
-
-        # 6. Operating Calendar Rules
-        for brand in brands:
-            for proc in processes:
-                for day in range(7):  # 0=Monday ... 6=Sunday
-                    if brand.name == "Apex Footwear" and proc.name.startswith("Customer Support"):
-                        is_working = True
-                        min_staff = 1
-                    elif brand.name == "Lumin Skin Clinic" and proc.name.startswith("Customer Support"):
-                        is_working = True
-                        min_staff = 1
-                    elif brand.name == "PureRoot Organics":
-                        is_working = (day < 5)  # Mon-Fri
-                        min_staff = 1 if is_working else 0
-                    else:
-                        is_working = (day < 6)  # Mon-Sat
-                        min_staff = 1 if is_working else 0
-
-                    rule = models.OperatingCalendar(
-                        brand_id=brand.id,
-                        process_id=proc.id,
-                        day_of_week=day,
-                        is_working_day=is_working,
-                        minimum_staffing=min_staff
-                    )
-                    db.add(rule)
-        db.commit()
-
-        # 7. Weekly Offs
-        staggered_offs = {
-            "EMP014": [1],  # Tuesday off
-            "EMP015": [3],  # Thursday off
-            "EMP021": [2],  # Wednesday off
-            "EMP006": [5, 6],  # Saturday & Sunday off
-        }
-        for emp in employees:
-            offs = staggered_offs.get(emp.employee_code, [6])  # Default Sunday off
-            for off_day in offs:
-                wo = models.WeeklyOff(employee_id=emp.id, day_of_week=off_day)
-                db.add(wo)
-        db.commit()
-
-        # 8. Public Holidays
-        today = datetime.date.today()
-        current_year = today.year
-        holidays_list = [
-            (datetime.date(current_year, 1, 26), "Republic Day"),
-            (datetime.date(current_year, 5, 1), "May Day"),
-            (datetime.date(current_year, 8, 15), "Independence Day"),
-            (datetime.date(current_year, 10, 2), "Gandhi Jayanti"),
-            (datetime.date(current_year, 11, 1), "Diwali Festive Holiday"),
-            (datetime.date(current_year, 12, 25), "Christmas Day"),
-        ]
-        for h_date, h_name in holidays_list:
-            ph = models.PublicHoliday(
-                holiday_date=h_date,
-                name=h_name,
-                brand_id=None,
-                process_id=None
+        brands = [
+            get_or_create_named(
+                models.Brand,
+                name,
+                {"description": description, "is_active": True}
             )
-            db.add(ph)
+            for name, description in brands_data
+        ]
+
+        # --------------------------------------------------
+        # 5. EMPLOYEE ASSIGNMENTS
+        # --------------------------------------------------
+        def add_assignment(employee, brand, process, primary=True):
+            existing = db.query(
+                models.EmployeeAssignment
+            ).filter(
+                models.EmployeeAssignment.employee_id == employee.id,
+                models.EmployeeAssignment.brand_id == brand.id,
+                models.EmployeeAssignment.process_id == process.id,
+                models.EmployeeAssignment.start_date.is_(None),
+                models.EmployeeAssignment.end_date.is_(None),
+            ).first()
+
+            if existing is None:
+                db.add(models.EmployeeAssignment(
+                    employee_id=employee.id,
+                    brand_id=brand.id,
+                    process_id=process.id,
+                    is_primary=primary,
+                ))
+            else:
+                existing.is_primary = primary
+
+        # Ten dedicated brands.
+        for i in range(10):
+            employee = employees[f"EMP{i + 2:03d}"]
+
+            for process in processes:
+                add_assignment(
+                    employee, brands[i], process, True
+                )
+
+        # Apex Footwear.
+        apex = brands[10]
+
+        add_assignment(employees["EMP014"], apex, processes[0], True)
+        add_assignment(employees["EMP015"], apex, processes[0], False)
+        add_assignment(employees["EMP016"], apex, processes[1])
+        add_assignment(employees["EMP017"], apex, processes[2])
+        add_assignment(employees["EMP018"], apex, processes[3])
+        add_assignment(employees["EMP019"], apex, processes[0], False)
+        add_assignment(employees["EMP019"], apex, processes[2], False)
+
+        # Lumin Skin Clinic.
+        lumin = brands[11]
+
+        add_assignment(employees["EMP021"], lumin, processes[0])
+        add_assignment(employees["EMP021"], lumin, processes[1])
+        add_assignment(employees["EMP022"], lumin, processes[2])
+        add_assignment(employees["EMP023"], lumin, processes[3])
+        add_assignment(employees["EMP024"], lumin, processes[0], False)
+
+        # --------------------------------------------------
+        # 6. OPERATING CALENDAR RULES
+        # --------------------------------------------------
+        for brand in brands:
+            for process in processes:
+                for day in range(7):
+
+                    if (
+                        brand.name in ["Apex Footwear", "Lumin Skin Clinic"]
+                        and process == processes[0]
+                    ):
+                        working = True
+                    elif brand.name == "PureRoot Organics":
+                        working = day < 5
+                    else:
+                        working = day < 6
+
+                    minimum = 1 if working else 0
+
+                    existing = db.query(
+                        models.OperatingCalendar
+                    ).filter(
+                        models.OperatingCalendar.brand_id == brand.id,
+                        models.OperatingCalendar.process_id == process.id,
+                        models.OperatingCalendar.day_of_week == day,
+                    ).first()
+
+                    if existing is None:
+                        db.add(models.OperatingCalendar(
+                            brand_id=brand.id,
+                            process_id=process.id,
+                            day_of_week=day,
+                            is_working_day=working,
+                            minimum_staffing=minimum,
+                        ))
+                    else:
+                        existing.is_working_day = working
+                        existing.minimum_staffing = minimum
+
+        # --------------------------------------------------
+        # 7. WEEKLY OFFS
+        # --------------------------------------------------
+        staggered_offs = {
+            "EMP014": [1],
+            "EMP015": [3],
+            "EMP021": [2],
+            "EMP006": [5, 6],
+        }
+
+        for code, employee in employees.items():
+            offs = staggered_offs.get(code, [6])
+
+            for day in offs:
+                existing = db.query(models.WeeklyOff).filter(
+                    models.WeeklyOff.employee_id == employee.id,
+                    models.WeeklyOff.day_of_week == day,
+                ).first()
+
+                if existing is None:
+                    db.add(models.WeeklyOff(
+                        employee_id=employee.id,
+                        day_of_week=day,
+                    ))
+
+        # --------------------------------------------------
+        # 8. PUBLIC HOLIDAYS
+        # --------------------------------------------------
+        today = datetime.date.today()
+        year = today.year
+
+        holidays = [
+            (datetime.date(year, 1, 26), "Republic Day"),
+            (datetime.date(year, 5, 1), "May Day"),
+            (datetime.date(year, 8, 15), "Independence Day"),
+            (datetime.date(year, 10, 2), "Gandhi Jayanti"),
+            (datetime.date(year, 11, 1), "Diwali Festive Holiday"),
+            (datetime.date(year, 12, 25), "Christmas Day"),
+        ]
+
+        for holiday_date, name in holidays:
+            existing = db.query(models.PublicHoliday).filter(
+                models.PublicHoliday.holiday_date == holiday_date,
+                models.PublicHoliday.name == name,
+                models.PublicHoliday.brand_id.is_(None),
+                models.PublicHoliday.process_id.is_(None),
+            ).first()
+
+            if existing is None:
+                db.add(models.PublicHoliday(
+                    holiday_date=holiday_date,
+                    name=name,
+                    brand_id=None,
+                    process_id=None,
+                ))
+
+        # --------------------------------------------------
+        # 9. APPROVED SAMPLE LEAVES
+        # --------------------------------------------------
+        leave_data = [
+            (
+                "EMP002",
+                today + datetime.timedelta(days=2),
+                today + datetime.timedelta(days=3),
+                "Medical appointment",
+            ),
+            (
+                "EMP016",
+                today + datetime.timedelta(days=5),
+                today + datetime.timedelta(days=5),
+                "Family function",
+            ),
+        ]
+
+        for code, start, end, reason in leave_data:
+            employee = employees[code]
+
+            existing = db.query(models.LeaveRequest).filter(
+                models.LeaveRequest.employee_id == employee.id,
+                models.LeaveRequest.start_date == start,
+                models.LeaveRequest.end_date == end,
+                models.LeaveRequest.reason == reason,
+            ).first()
+
+            if existing is None:
+                db.add(models.LeaveRequest(
+                    employee_id=employee.id,
+                    start_date=start,
+                    end_date=end,
+                    reason=reason,
+                    status="approved",
+                ))
+            else:
+                existing.status = "approved"
+
+        # --------------------------------------------------
+        # 10. FINAL VALIDATION AND COMMIT
+        # --------------------------------------------------
+        db.flush()
+
+        employee_count = db.query(models.Employee).count()
+        pod_count = db.query(models.Pod).count()
+        brand_count = db.query(models.Brand).count()
+        process_count = db.query(models.Process).count()
+
+        if employee_count < 32:
+            raise ValueError(
+                f"Expected at least 32 employees, found {employee_count}"
+            )
+
+        if pod_count < 5 or brand_count < 12 or process_count < 4:
+            raise ValueError(
+                "Some benchmark pods, brands or processes are missing."
+            )
+
         db.commit()
 
-        # 9. Planned Leaves
-        start_leave = today + datetime.timedelta(days=2)
-        end_leave = today + datetime.timedelta(days=3)
-        leave1 = models.LeaveRequest(
-            employee_id=employees[1].id,  # Ananya
-            start_date=start_leave,
-            end_date=end_leave,
-            reason="Medical appointment",
-            status="approved"
-        )
-        db.add(leave1)
+        result = {
+            "employees": employee_count,
+            "pods": pod_count,
+            "brands": brand_count,
+            "processes": process_count,
+        }
 
-        start_leave2 = today + datetime.timedelta(days=5)
-        leave2 = models.LeaveRequest(
-            employee_id=employees[15].id,  # Varun
-            start_date=start_leave2,
-            end_date=start_leave2,
-            reason="Family function",
-            status="approved"
-        )
-        db.add(leave2)
-
-        db.commit()
-        print(f"Successfully seeded database with {len(employees)} employees, {len(pods)} pods, and {len(brands)} brands.")
+        print("Database seeding completed:", result)
+        return result
 
     except Exception as e:
         db.rollback()
-        print("Failed to seed database:", e)
-        raise e
+        print("Database seeding failed:", str(e))
+        raise
+
     finally:
-        if close_session:
+        if own_session:
             db.close()
 
 

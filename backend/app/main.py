@@ -21,10 +21,7 @@ from app.db.seed import seed_database
 
 Base.metadata.create_all(bind=engine)
 # Auto-seed on startup if empty
-try:
-    seed_database()
-except Exception as e:
-    print("Auto-seed notice:", e)
+
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
